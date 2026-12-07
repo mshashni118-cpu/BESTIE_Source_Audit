@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="10dp"
+    android:layout_marginEnd="30dp"
+    android:layout_marginTop="8dp"
+    android:layout_marginBottom="8dp"
+    android:orientation="vertical"
+    android:gravity="start">
+
+    <TextView
+        android:id="@+id/msg_content"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:maxWidth="340dp"
+        android:background="@drawable/bg_user_message"
+        android:backgroundTint="#1C252F"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp"
+        android:textColor="#E8EDF3"
+        android:textSize="15sp"
+        android:fontFamily="sans"
+        android:lineSpacingExtra="4dp"
+        android:textIsSelectable="true"
+        android:layout_gravity="start"/>
+
+    <Button
+        android:id="@+id/copy_message"
+        android:layout_width="wrap_content"
+        android:layout_height="32dp"
+        android:minWidth="64dp"
+        android:minHeight="0dp"
+        android:layout_marginTop="4dp"
+        android:text="COPY"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:textColor="#AAB8C8"
+        android:textAllCaps="true"
+        android:backgroundTint="#252E38"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:layout_gravity="start"/>
+
+</LinearLayout>

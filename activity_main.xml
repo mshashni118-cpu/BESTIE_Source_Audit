@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#101418"
+    android:fitsSystemWindows="true"
+    tools:context=".MainActivity">
+
+    <!-- COMPACT HEADER -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="8dp"
+        android:background="#171E26">
+
+        <!-- BESTIE APP TITLE, MODE SELECTOR AND STATUS -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <!-- BESTIE LOGO -->
+            <ImageView
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:src="@drawable/bestie_header_logo"
+                android:scaleType="fitCenter"
+                android:contentDescription="BESTIE Logo" />
+
+            <!-- APP NAME -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="5dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="BESTIE"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.04"
+                    android:textColor="#FFFFFF" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Your Local AI Companion"
+                    android:textSize="9sp"
+                    android:textColor="#9AA8B8" />
+
+            </LinearLayout>
+
+            <!-- MODE SELECTOR -->
+            <Button
+                android:id="@+id/mode_selector_button"
+                android:layout_width="88dp"
+                android:layout_height="36dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:text="STUDY ▼"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:padding="0dp"
+                android:backgroundTint="#1769D2" />
+
+            <!-- MODEL STATUS -->
+            <TextView
+                android:id="@+id/model_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="UNLOADED"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:textColor="#FFB86C"
+                android:background="#30303A"
+                android:layout_marginStart="5dp"
+                android:padding="6dp" />
+
+        </LinearLayout>
+
+        <!-- MODEL NAME -->
+        <TextView
+            android:id="@+id/model_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Model: Not selected"
+            android:textSize="11sp"
+            android:paddingTop="5dp"
+            android:textColor="#B7C4D3" />
+
+        <!-- CHAT HEADING -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="CHAT"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:textColor="#91A0B1"
+            android:layout_marginTop="7dp" />
+
+        <!-- CHAT BUTTONS -->
+
+        <!-- FIRST ROW: NEW, HISTORY, MEMORY -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="3dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/new_chat_button"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_weight="1"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="＋ NEW"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="8dp"
+                app:backgroundTint="#2878D0" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/history_button"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="HISTORY"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="8dp"
+                app:backgroundTint="#39434F" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/memory_button"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="MEMORY"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="8dp"
+                app:backgroundTint="#16866A" />
+
+        </LinearLayout>
+
+        <!-- SECOND ROW: SPEECH, VOICE SETTINGS AND VOICE MODE -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="3dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/speech_button"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_weight="1"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="SPEECH"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="8dp"
+                app:backgroundTint="#8B5CF6" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/voice_settings_button"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="VOICE SETTINGS"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="8dp"
+                app:backgroundTint="#455A64" />
+
+            <Switch
+                android:id="@+id/voice_mode_switch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="VOICE"
+                android:textSize="10sp"
+                android:textColor="#FFFFFF"
+                android:checked="false"
+                android:showText="false"
+                android:scaleX="0.85"
+                android:scaleY="0.85" />
+
+        </LinearLayout>
+
+        <!-- MODEL HEADING -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="MODEL"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:textColor="#91A0B1"
+            android:layout_marginTop="7dp" />
+
+        <!-- COMPACT LOAD, UNLOAD, PROMPT AND THINK ROW -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="3dp">
+
+            <Button
+                android:id="@+id/load_model"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="LOAD"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:padding="0dp"
+                android:backgroundTint="#2878D0" />
+
+            <Button
+                android:id="@+id/unload_model"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:layout_marginStart="3dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="UNLOAD"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:padding="0dp"
+                android:backgroundTint="#39434F"
+                android:enabled="false" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/general_prompt_button"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1.25"
+                android:layout_marginStart="3dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="PROMPT"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:padding="0dp"
+                app:cornerRadius="6dp"
+                app:backgroundTint="#39434F" />
+
+            <Button
+                android:id="@+id/sampling_settings_button"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1.15"
+                android:layout_marginStart="3dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="SAMPLING"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                android:padding="0dp"
+                android:backgroundTint="#526477" />
+
+            <Switch
+                android:id="@+id/think_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="THINK"
+                android:textSize="10sp"
+                android:textColor="#FFFFFF"
+                android:checked="false"
+                android:showText="false"
+                android:scaleX="0.78"
+                android:scaleY="0.78" />
+
+        </LinearLayout>
+
+
+    </LinearLayout>
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        app:dividerColor="#303943" />
+
+    <!-- CHAT MESSAGES -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/messages"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:scrollbars="vertical"
+        app:reverseLayout="false"
+        tools:listitem="@layout/item_message_assistant" />
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        app:dividerColor="#303943" />
+
+    <!-- MESSAGE COMPOSER -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp"
+        android:background="#171E26">
+
+        <!-- PAPERCLIP ATTACHMENT BUTTON -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/attach_file"
+            android:layout_width="44dp"
+            android:layout_height="46dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:contentDescription="Attach document"
+            app:icon="@drawable/ic_attach_file"
+            app:iconTint="#FFFFFF"
+            app:iconSize="23dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="16dp"
+            app:backgroundTint="#303B48" />
+
+        <!-- MESSAGE INPUT -->
+        <EditText
+            android:id="@+id/user_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:minHeight="46dp"
+            android:maxHeight="120dp"
+            android:paddingStart="15dp"
+            android:paddingEnd="15dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:background="@drawable/bg_assistant_message"
+            android:backgroundTint="#252E38"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#8996A5"
+            android:hint="Message BESTIE..."
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLines="4"
+            android:enabled="false"
+            android:gravity="center_vertical"
+            android:textSize="14sp" />
+
+        <!-- MICROPHONE -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/voice_input"
+            android:layout_width="44dp"
+            android:layout_height="46dp"
+            android:layout_marginEnd="5dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:contentDescription="Voice input"
+            android:enabled="false"
+            app:icon="@drawable/ic_mic"
+            app:iconTint="#FFFFFF"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="16dp"
+            app:backgroundTint="#303B48" />
+
+        <!-- SEND BUTTON -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fab"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="Send message or stop generation"
+            android:enabled="false"
+            android:src="@drawable/outline_send_24"
+            android:tint="#FFFFFF"
+            app:backgroundTint="#2878D0"
+            app:rippleColor="#80FFFFFF"
+            app:fabSize="mini"
+            app:elevation="3dp" />
+
+    </LinearLayout>
+
+</LinearLayout>
