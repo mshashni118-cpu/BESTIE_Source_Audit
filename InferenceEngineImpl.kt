@@ -416,9 +416,15 @@ internal class InferenceEngineImpl private constructor(
             val result = processUserPrompt(message, predictLength)
 
             if (result != 0) {
-                Log.e(TAG, "Failed to process user prompt: $result")
-                _state.value = InferenceEngine.State.ModelReady
-                return@flow
+                Log.e(
+                    TAG,
+                    "Native prompt processing failed: $result"
+                )
+
+                throw IllegalStateException(
+                    "Native inference failed with code $result. " +
+                        "Model recovery is required."
+                )
             }
 
             Log.i(TAG, "User prompt processed. Generating response...")
@@ -510,28 +516,41 @@ internal class InferenceEngineImpl private constructor(
 
             when (val currentState = _state.value) {
 
-                is InferenceEngine.State.ModelReady -> {
-
-                    Log.i(TAG, "Unloading model...")
-
-                    _readyForSystemPrompt = false
-                    _state.value = InferenceEngine.State.UnloadingModel
-
-                    unload()
-
-                    _state.value = InferenceEngine.State.Initialized
-
-                    Log.i(TAG, "Model unloaded")
-                }
-
+                is InferenceEngine.State.ModelReady,
                 is InferenceEngine.State.Error -> {
 
-                    Log.i(TAG, "Resetting error state")
+                    Log.i(TAG, "Starting native model cleanup...")
 
-                    _state.value = InferenceEngine.State.Initialized
+                    _readyForSystemPrompt = false
+
+                    _state.value = InferenceEngine.State.UnloadingModel
+
+                    try {
+
+                        // Actually release native resources.
+                        unload()
+
+                        _state.value = InferenceEngine.State.Initialized
+
+                        Log.i(TAG, "Native model cleanup completed successfully")
+
+                    } catch (e: Exception) {
+
+                        Log.e(TAG, "Native model cleanup failed", e)
+
+                        _state.value = InferenceEngine.State.Error(e)
+
+                        throw e
+                    }
+                }
+
+                is InferenceEngine.State.Initialized -> {
+
+                    Log.i(TAG, "Model already unloaded")
                 }
 
                 else -> {
+
                     throw IllegalStateException(
                         "Cannot unload model in ${currentState.javaClass.simpleName}"
                     )
