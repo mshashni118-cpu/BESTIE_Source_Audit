@@ -117,14 +117,6 @@ class MessageAdapter(
                 if (position != RecyclerView.NO_POSITION) {
                     onEditMessage(position, message.content)
                 }
-            }
-
-            editButton.setOnClickListener {
-                val position = holder.bindingAdapterPosition
-
-                if (position != RecyclerView.NO_POSITION) {
-                    onEditMessage(position, message.content)
-                }
                 val editButton = holder.itemView.findViewById<Button>(
                     R.id.edit_message
                 )
