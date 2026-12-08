@@ -1362,11 +1362,14 @@ class MainActivity : AppCompatActivity() {
 
                 withContext(Dispatchers.Main) {
 
+                    voiceState = VoiceState.IDLE
+
+                    updateSpeechButtonStatus()
+
                     if (voiceSessionActive) {
                         showToast("Voice response failed: ${e.message}")
                     }
                 }
-
             } finally {
 
                 withContext(Dispatchers.Main) {
@@ -3361,6 +3364,13 @@ class MainActivity : AppCompatActivity() {
 
                     } ?: throw Exception("Cannot read model file")
                 }
+
+                getSharedPreferences(
+                    "local_ai_settings",
+                    MODE_PRIVATE
+                ).edit()
+                    .putString("last_model_path", modelFile.absolutePath)
+                    .apply()
 
                 loadModelUsingService(modelFile)
 
