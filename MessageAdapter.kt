@@ -28,6 +28,7 @@ import io.noties.markwon.AbstractMarkwonPlugin
 import io.noties.markwon.MarkwonSpansFactory
 import io.noties.markwon.core.CoreProps
 import org.commonmark.node.Heading
+
 data class Message(
     val id: String,
     var content: String,
@@ -65,7 +66,6 @@ class MessageAdapter(
         val inflater = LayoutInflater.from(parent.context)
 
         return if (viewType == VIEW_TYPE_USER) {
-
             val view = inflater.inflate(
                 R.layout.item_message_user,
                 parent,
@@ -90,7 +90,6 @@ class MessageAdapter(
         holder: RecyclerView.ViewHolder,
         position: Int
     ) {
-
         bindMessage(holder, messages[position])
     }
 
@@ -103,10 +102,10 @@ class MessageAdapter(
         val copyButton = holder.itemView.findViewById<Button>(R.id.copy_message)
 
         if (message.isUser) {
-
             textView.text = message.content
             textView.movementMethod = null
 
+            // Single edit-button listener.
             val editButton = holder.itemView.findViewById<Button>(
                 R.id.edit_message
             )
@@ -116,17 +115,6 @@ class MessageAdapter(
 
                 if (position != RecyclerView.NO_POSITION) {
                     onEditMessage(position, message.content)
-                }
-                val editButton = holder.itemView.findViewById<Button>(
-                    R.id.edit_message
-                )
-
-                editButton.setOnClickListener {
-                    val position = holder.bindingAdapterPosition
-
-                    if (position != RecyclerView.NO_POSITION) {
-                        onEditMessage(position, message.content)
-                    }
                 }
             }
 
@@ -138,7 +126,6 @@ class MessageAdapter(
         }
 
         copyButton.isEnabled = message.content.isNotBlank()
-
         copyButton.setOnClickListener {
             copyToClipboard(
                 context,
@@ -155,7 +142,6 @@ class MessageAdapter(
     ) {
 
         if (position !in messages.indices) return
-
         val message = messages[position]
 
         message.content = newContent
@@ -174,7 +160,6 @@ class MessageAdapter(
     private fun findBoundHolder(
         position: Int
     ): RecyclerView.ViewHolder? {
-
         // The RecyclerView is not directly owned by this adapter.
         // Normal RecyclerView notification is used when no holder is available.
 
@@ -192,7 +177,6 @@ class MessageAdapter(
         val markwon = Markwon.builder(context)
 
             .usePlugin(MarkwonInlineParserPlugin.create())
-
             .usePlugin(object : AbstractMarkwonPlugin() {
 
                 override fun configureSpansFactory(
@@ -202,7 +186,6 @@ class MessageAdapter(
                     builder.setFactory(Heading::class.java) { _, props ->
 
                         val level = CoreProps.HEADING_LEVEL.require(props)
-
                         val headingColor = when (level) {
                             1 -> Color.rgb(100, 181, 246)
                             2 -> Color.rgb(77, 208, 225)
@@ -227,7 +210,6 @@ class MessageAdapter(
                 JLatexMathPlugin.create(
                     textSize,
                     object : JLatexMathPlugin.BuilderConfigure {
-
                         override fun configureBuilder(
                             builder: JLatexMathPlugin.Builder
                         ) {
@@ -239,7 +221,6 @@ class MessageAdapter(
             .build()
 
         val matches = CODE_BLOCK_REGEX.findAll(originalText).toList()
-
         if (matches.isEmpty()) {
             return applySpecialTextColors(
                 markwon.toMarkdown(originalText)
@@ -277,7 +258,6 @@ class MessageAdapter(
                 object : ClickableSpan() {
 
                     override fun onClick(widget: View) {
-
                         copyToClipboard(
                             context,
                             "Code",
@@ -288,7 +268,6 @@ class MessageAdapter(
                     override fun updateDrawState(
                         ds: android.text.TextPaint
                     ) {
-
                         ds.color = Color.rgb(25, 118, 210)
                         ds.isUnderlineText = false
                         ds.isFakeBoldText = true
@@ -306,7 +285,6 @@ class MessageAdapter(
             val codeEnd = result.length
 
             if (codeEnd > codeStart) {
-
                 result.setSpan(
                     TypefaceSpan("monospace"),
                     codeStart,
@@ -340,7 +318,6 @@ class MessageAdapter(
 
         // Render remaining Markdown.
         val remainingText = originalText.substring(previousEnd)
-
         result.append(markwon.toMarkdown(remainingText))
 
         return applySpecialTextColors(result)
@@ -360,7 +337,6 @@ class MessageAdapter(
         for ((label, color) in specialLabels) {
 
             var start = 0
-
             while (true) {
 
                 val index = styled.indexOf(label, start, ignoreCase = true)
