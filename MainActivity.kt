@@ -745,9 +745,12 @@ class MainActivity : AppCompatActivity() {
                 when (voiceState) {
 
                     VoiceState.SPEAKING -> {
-                        // Stop neural and Android speech
+                        // Stop all active speech engines
+                        indicTinyVoice?.stopAudio()
                         neuralVoice?.stopAudio()
                         textToSpeech?.stop()
+
+                        Log.i(TAG, "User interrupted BESTIE speech")
 
                         // Listen to the user again
                         startContinuousListening()
@@ -831,7 +834,7 @@ class MainActivity : AppCompatActivity() {
                     false
                 }
             } catch (e: Throwable) {
-                Log.e(TAG, "Whisper initialization failed", e)
+                Log.e(TAG, "Whisper initialization failed: ${e.javaClass.simpleName}")
                 false
             }
 
@@ -1075,13 +1078,13 @@ class MainActivity : AppCompatActivity() {
                                 ?: ""
 
                             if (result.isNotBlank()) {
-                                Log.i(TAG, "Parakeet transcript: $result")
+                                Log.i(TAG, "Parakeet transcription completed: ${result.length} characters")
                             }
                             currentSttEngine = "STT: Parakeet Tamil Kili"
                             updateVoiceEngineStatus()
 
                         } catch (e: Throwable) {
-                            Log.e(TAG, "Parakeet transcription failed", e)
+                            Log.e(TAG, "Parakeet transcription failed: ${e.javaClass.simpleName}")
                         }
                     }
 
@@ -1095,13 +1098,13 @@ class MainActivity : AppCompatActivity() {
                             ).trim()
 
                             if (result.isNotBlank()) {
-                                Log.i(TAG, "Whisper fallback transcript: $result")
+                                Log.i(TAG, "Whisper fallback transcription completed: ${result.length} characters")
                             }
                             currentSttEngine = "STT: Whisper (Fallback)"
                             updateVoiceEngineStatus()
 
                         } catch (e: Throwable) {
-                            Log.e(TAG, "Whisper fallback failed", e)
+                            Log.e(TAG, "Whisper fallback failed: ${e.javaClass.simpleName}")
                         }
                     }
 
@@ -1118,7 +1121,7 @@ class MainActivity : AppCompatActivity() {
 
                     if (cleaned.isNotEmpty() && generationJob?.isActive != true) {
 
-                        Log.i(TAG, "Offline STT final transcript: $cleaned")
+                        Log.i(TAG, "Offline STT completed: ${cleaned.length} characters")
 
                         voiceTranscript.append("You: $cleaned\n")
 
@@ -1250,7 +1253,10 @@ class MainActivity : AppCompatActivity() {
 
         voiceAssistantResponse.clear()
 
-        Log.i(TAG, "Sending voice input to local AI: $spokenText")
+        Log.i(
+            TAG,
+            "Sending voice input to local AI: ${spokenText.length} characters"
+        )
 
         val voicePrompt = """
         This is a spoken conversation with the user.
