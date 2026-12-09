@@ -600,7 +600,7 @@ class MainActivity : AppCompatActivity() {
         engine = AiChat.getInferenceEngine(applicationContext)
         initializeVoiceServices()
         initializeNeuralVoice()
-        initOfflineWhisperIfAvailable()
+
 
         // OBSERVE MODEL STATUS
 
@@ -1462,6 +1462,10 @@ class MainActivity : AppCompatActivity() {
             "bestie_voice_settings",
             MODE_PRIVATE
         )
+        val selectedTtsEngine = preferences.getString(
+            "tts_engine",
+            "indic_tiny"
+        ) ?: "indic_tiny"
 
         // Check whether voice output is enabled
         if (!preferences.getBoolean("voice_output_enabled", false)) {
@@ -1564,6 +1568,14 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
+        // Use the engine selected in Voice Settings.
+        if (selectedTtsEngine == "android_tts") {
+
+            Log.i(TAG, "User selected Android TTS")
+
+            speakUsingAndroidTts()
+            return
+        }
         // Indic Tiny TTS primary engine
         val indicVoice = indicTinyVoice
 
@@ -1726,6 +1738,75 @@ class MainActivity : AppCompatActivity() {
             "bestie_voice_settings",
             MODE_PRIVATE
         )
+        // ========================================
+// BESTIE TTS ENGINE SELECTION
+// ========================================
+
+        val ttsEngineLabel = TextView(this).apply {
+            text = "Speaking Engine (TTS)"
+            textSize = 16f
+            setPadding(0, 20, 0, 5)
+        }
+
+        val ttsEngineSpinner = android.widget.Spinner(this)
+
+        val ttsEngineOptions = listOf(
+            "Indic Tiny",
+            "Android TTS"
+        )
+
+        ttsEngineSpinner.adapter = android.widget.ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            ttsEngineOptions
+        )
+
+        val savedTtsEngine = preferences.getString(
+            "tts_engine",
+            "indic_tiny"
+        )
+
+        ttsEngineSpinner.setSelection(
+            if (savedTtsEngine == "android_tts") 1 else 0
+        )
+
+
+// ========================================
+// BESTIE STT ENGINE SELECTION
+// ========================================
+
+        val sttEngineLabel = TextView(this).apply {
+            text = "Listening Engine (STT)"
+            textSize = 16f
+            setPadding(0, 20, 0, 5)
+        }
+
+        val sttEngineSpinner = android.widget.Spinner(this)
+
+        val sttEngineOptions = listOf(
+            "Parakeet",
+            "Whisper",
+            "Android Speech Recognition"
+        )
+
+        sttEngineSpinner.adapter = android.widget.ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            sttEngineOptions
+        )
+
+        val savedSttEngine = preferences.getString(
+            "stt_engine",
+            "parakeet"
+        )
+
+        sttEngineSpinner.setSelection(
+            when (savedSttEngine) {
+                "whisper" -> 1
+                "android_speech" -> 2
+                else -> 0
+            }
+        )
         // BESTIE RESPONSE MODE
         val responseModeLabel = android.widget.TextView(this).apply {
             text = "BESTIE Response Mode"
@@ -1886,6 +1967,12 @@ class MainActivity : AppCompatActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(35, 15, 35, 10)
 
+            addView(ttsEngineLabel)
+            addView(ttsEngineSpinner)
+
+            addView(sttEngineLabel)
+            addView(sttEngineSpinner)
+
             addView(responseModeLabel)
             addView(responseModeGroup)
 
@@ -1979,6 +2066,21 @@ class MainActivity : AppCompatActivity() {
 
                 preferences.edit()
                     .putString("tamil_voice", tamilName)
+                    .putString(
+                        "tts_engine",
+                        if (ttsEngineSpinner.selectedItemPosition == 1)
+                            "android_tts"
+                        else
+                            "indic_tiny"
+                    )
+                    .putString(
+                        "stt_engine",
+                        when (sttEngineSpinner.selectedItemPosition) {
+                            1 -> "whisper"
+                            2 -> "android_speech"
+                            else -> "parakeet"
+                        }
+                    )
                     .putString("english_voice", englishName)
                     .putFloat("voice_speed", speed)
                     .putBoolean("voice_output_enabled", voiceOutputEnabled)
