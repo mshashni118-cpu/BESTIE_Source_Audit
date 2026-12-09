@@ -2724,7 +2724,8 @@ class MainActivity : AppCompatActivity() {
         speechRecognizer?.destroy()
         speechRecognizer = null
 
-        // Stop offline neural voice
+        // Stop all offline voice engines
+        indicTinyVoice?.stopAudio()
         neuralVoice?.stopAudio()
 
         // Stop Android TTS
