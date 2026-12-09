@@ -356,7 +356,7 @@ class BestieIndicTinyVoice(
                     .getInt("read")
 
                 val sentencePause = synthesis
-                    .optDouble("sentence_pause_s", 0.15)
+                    .optDouble("sentence_pause_s", 0.05)
                     .toFloat()
                     .coerceIn(0f, 1f)
 
@@ -1048,7 +1048,7 @@ class BestieIndicTinyVoice(
             "Reconstructed audio contains invalid values"
         }
 
-        // Normalize audio to prevent clipping during playback.
+        // Conservative audio normalization.
         var peakAmplitude = 0f
 
         for (sample in audio) {
@@ -1057,6 +1057,21 @@ class BestieIndicTinyVoice(
                 kotlin.math.abs(sample)
             )
         }
+
+// Only reduce volume when necessary.
+// Never amplify quiet audio.
+        if (peakAmplitude > 0.85f) {
+            val normalizationGain = 0.85f / peakAmplitude
+
+            for (i in audio.indices) {
+                audio[i] *= normalizationGain
+            }
+        }
+
+        Log.i(
+            TAG,
+            "AUDIO NORMALIZATION: originalPeak=$peakAmplitude, targetMaximum=0.85"
+        )
 
         if (peakAmplitude > 0f) {
             val normalizationGain = 0.95f / peakAmplitude
@@ -1193,101 +1208,81 @@ class BestieIndicTinyVoice(
         waveform: FloatArray,
         requestId: Long
     ) {
-        require(waveform.isNotEmpty()) {
-            "Audio waveform is empty"
-        }
-
-        if (isRequestCancelled(requestId)) {
-            Log.i(TAG, "Audio playback cancelled before starting")
-            return
-        }
+        if (waveform.isEmpty()) return
 
         val sampleRate = 24000
+        val channelConfig = AudioFormat.CHANNEL_OUT_MONO
+        val encoding = AudioFormat.ENCODING_PCM_FLOAT
 
-        // Convert generated Float audio into PCM16.
-        val pcm16 = ShortArray(waveform.size) { index ->
-            val sample = waveform[index].coerceIn(-1.0f, 1.0f)
-            (sample * 32767.0f).toInt().toShort()
-        }
-
-        val minBufferBytes = AudioTrack.getMinBufferSize(
-            sampleRate,
-            AudioFormat.CHANNEL_OUT_MONO,
-            AudioFormat.ENCODING_PCM_16BIT
-        )
-
-        if (minBufferBytes <= 0) {
-            throw IllegalStateException(
-                "Invalid AudioTrack minimum buffer: $minBufferBytes"
-            )
-        }
-
-        // Use a streaming buffer with sufficient capacity.
-        val bufferBytes = maxOf(minBufferBytes * 2, 8192)
-
-        val audioFormat = AudioFormat.Builder()
-            .setSampleRate(sampleRate)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .build()
-
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(audioAttributes)
-            .setAudioFormat(audioFormat)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(bufferBytes)
-            .build()
+        var track: AudioTrack? = null
 
         try {
-            Log.e(
-                TAG,
-                "STREAM AUDIOTRACK: " +
-                    "state=${track.state}, " +
-                    "sampleRate=${track.sampleRate}, " +
-                    "bufferSize=${track.bufferSizeInFrames}, " +
-                    "minBufferBytes=$minBufferBytes, " +
-                    "requestedBufferBytes=$bufferBytes"
+            if (isRequestCancelled(requestId)) return
+
+            val minBufferBytes = AudioTrack.getMinBufferSize(
+                sampleRate,
+                channelConfig,
+                encoding
             )
 
-            if (track.state != AudioTrack.STATE_INITIALIZED) {
+            if (minBufferBytes <= 0) {
                 throw IllegalStateException(
-                    "Streaming AudioTrack initialization failed: " +
-                        "state=${track.state}, " +
-                        "minBufferBytes=$minBufferBytes, " +
-                        "requestedBufferBytes=$bufferBytes"
+                    "Float PCM audio buffer is not supported"
                 )
             }
 
-            activeAudioTrack = track
+            val bufferBytes = maxOf(minBufferBytes * 2, 8192)
 
-            if (released.get() || playbackStopRequested.get()) {
-                return
+            val audioFormat = AudioFormat.Builder()
+                .setSampleRate(sampleRate)
+                .setChannelMask(channelConfig)
+                .setEncoding(encoding)
+                .build()
+
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+
+            val audioTrack = AudioTrack.Builder()
+                .setAudioAttributes(audioAttributes)
+                .setAudioFormat(audioFormat)
+                .setBufferSizeInBytes(bufferBytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+
+            track = audioTrack
+
+            if (audioTrack.state != AudioTrack.STATE_INITIALIZED) {
+                throw IllegalStateException(
+                    "Float PCM AudioTrack initialization failed"
+                )
             }
 
-            // Start playback before writing streaming audio.
-            track.play()
+            // Register the active AudioTrack so stopAudio() can access it.
+            activeAudioTrack = audioTrack
 
-            Log.i(
-                TAG,
-                "STREAM AUDIO PLAYBACK STARTED: samples=${pcm16.size}"
-            )
+            if (isRequestCancelled(requestId)) return
+
+            audioTrack.play()
 
             val chunkSize = 2048
             var offset = 0
 
-            while (
-                offset < pcm16.size &&
-                !isRequestCancelled(requestId)
-            ) {
-                val count = minOf(chunkSize, pcm16.size - offset)
+            while (offset < waveform.size) {
 
-                val written = track.write(
-                    pcm16,
+                if (isRequestCancelled(requestId)) {
+                    Log.i(TAG, "Audio playback cancelled during writing")
+                    break
+                }
+
+                val count = minOf(
+                    chunkSize,
+                    waveform.size - offset
+                )
+
+                val written = audioTrack.write(
+                    waveform,
                     offset,
                     count,
                     AudioTrack.WRITE_BLOCKING
@@ -1295,61 +1290,93 @@ class BestieIndicTinyVoice(
 
                 if (written < 0) {
                     throw IllegalStateException(
-                        "AudioTrack streaming write failed: $written"
+                        "Float PCM audio write failed: $written"
                     )
                 }
 
                 if (written == 0) {
-                    Thread.sleep(5)
+                    Thread.sleep(10)
                     continue
                 }
 
                 offset += written
             }
 
-            // Wait until all submitted samples finish playing.
-            var lastPlaybackPosition = track.playbackHeadPosition
-            var lastProgressTime = SystemClock.elapsedRealtime()
+            // Wait until submitted audio finishes playing.
+            if (!isRequestCancelled(requestId)) {
 
-            while (
-                track.playbackHeadPosition < offset &&
-                !isRequestCancelled(requestId)
-            ) {
-                Thread.sleep(10)
+                val submittedSamples = offset
+                var lastPlaybackPosition = 0
+                var lastProgressTime = System.currentTimeMillis()
 
-                val currentPosition = track.playbackHeadPosition
-                val currentTime = SystemClock.elapsedRealtime()
+                while (
+                    audioTrack.playbackHeadPosition < submittedSamples
+                ) {
 
-                if (currentPosition > lastPlaybackPosition) {
-                    lastPlaybackPosition = currentPosition
-                    lastProgressTime = currentTime
-                } else if (currentTime - lastProgressTime > 5000L) {
-                    throw IllegalStateException(
-                        "AudioTrack playback timed out: no playback progress"
-                    )
+                    if (isRequestCancelled(requestId)) {
+                        Log.i(TAG, "Audio playback cancelled during waiting")
+                        break
+                    }
+
+                    val currentPosition =
+                        audioTrack.playbackHeadPosition
+
+                    if (currentPosition > lastPlaybackPosition) {
+                        lastPlaybackPosition = currentPosition
+                        lastProgressTime = System.currentTimeMillis()
+                    }
+
+                    if (
+                        System.currentTimeMillis() -
+                        lastProgressTime > 5000
+                    ) {
+                        throw IllegalStateException(
+                            "Float PCM playback timeout"
+                        )
+                    }
+
+                    Thread.sleep(10)
                 }
-            }
-
-            if (playbackStopRequested.get() || released.get()) {
-                Log.i(TAG, "STREAM AUDIO PLAYBACK STOPPED")
-            } else {
-                Log.i(TAG, "STREAM AUDIO PLAYBACK COMPLETED")
             }
 
         } finally {
-            activeAudioTrack = null
 
-            try {
-                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                    track.stop()
+            // Remove the active reference only if it belongs to this track.
+            val currentTrack = track
+
+            if (currentTrack != null) {
+
+                if (activeAudioTrack === currentTrack) {
+                    activeAudioTrack = null
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "AudioTrack stop warning: ${e.message}")
-            }
 
-            track.release()
+                try {
+                    if (
+                        currentTrack.state == AudioTrack.STATE_INITIALIZED
+                    ) {
+                        if (
+                            currentTrack.playState ==
+                            AudioTrack.PLAYSTATE_PLAYING
+                        ) {
+                            currentTrack.pause()
+                        }
+
+                        currentTrack.flush()
+                        currentTrack.stop()
+                    }
+
+                    currentTrack.release()
+
+                } catch (e: Exception) {
+                    Log.w(
+                        TAG,
+                        "AudioTrack cleanup warning: ${e.message}"
+                    )
+                }
+            }
         }
     }
+
     fun isReady(): Boolean {
         return initialized && !released.get()
     }
