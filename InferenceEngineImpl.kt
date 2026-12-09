@@ -169,7 +169,7 @@ internal class InferenceEngineImpl private constructor(
             }
 
             try {
-                Log.i(TAG, "Checking model file: $pathToModel")
+                Log.i(TAG, "Checking model file...")
 
                 File(pathToModel).let {
                     require(it.exists()) { "File not found" }
@@ -198,7 +198,7 @@ internal class InferenceEngineImpl private constructor(
                 _state.value = InferenceEngine.State.ModelReady
 
             } catch (e: Exception) {
-                Log.e(TAG, "Error loading model: $pathToModel", e)
+                Log.e(TAG, "Error loading model (${e.javaClass.simpleName})")
                 _state.value = InferenceEngine.State.Error(e)
                 throw e
             }
