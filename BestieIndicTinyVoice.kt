@@ -1163,28 +1163,34 @@ class BestieIndicTinyVoice(
 
 
     private fun playWaveform(waveform: FloatArray) {
-
         require(waveform.isNotEmpty()) {
             "Audio waveform is empty"
         }
 
-        if (released.get() || playbackStopRequested.get()) return
+        if (released.get()) return
 
         val sampleRate = 24000
 
-        val minBufferSize = AudioTrack.getMinBufferSize(
+        // Convert generated Float audio into PCM16.
+        val pcm16 = ShortArray(waveform.size) { index ->
+            val sample = waveform[index].coerceIn(-1.0f, 1.0f)
+            (sample * 32767.0f).toInt().toShort()
+        }
+
+        val minBufferBytes = AudioTrack.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT
         )
 
-        if (minBufferSize <= 0) {
+        if (minBufferBytes <= 0) {
             throw IllegalStateException(
-                "Invalid AudioTrack buffer size: $minBufferSize"
+                "Invalid AudioTrack minimum buffer: $minBufferBytes"
             )
         }
 
-        val bufferSize = max(minBufferSize * 2, 8192)
+        // Use a streaming buffer with sufficient capacity.
+        val bufferBytes = maxOf(minBufferBytes * 2, 8192)
 
         val audioFormat = AudioFormat.Builder()
             .setSampleRate(sampleRate)
@@ -1201,86 +1207,77 @@ class BestieIndicTinyVoice(
             .setAudioAttributes(audioAttributes)
             .setAudioFormat(audioFormat)
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(bufferSize)
+            .setBufferSizeInBytes(bufferBytes)
             .build()
 
         try {
+            Log.e(
+                TAG,
+                "STREAM AUDIOTRACK: " +
+                    "state=${track.state}, " +
+                    "sampleRate=${track.sampleRate}, " +
+                    "bufferSize=${track.bufferSizeInFrames}, " +
+                    "minBufferBytes=$minBufferBytes, " +
+                    "requestedBufferBytes=$bufferBytes"
+            )
 
             if (track.state != AudioTrack.STATE_INITIALIZED) {
-
                 throw IllegalStateException(
-                    "AudioTrack initialization failed: " +
+                    "Streaming AudioTrack initialization failed: " +
                         "state=${track.state}, " +
-                        "sampleRate=$sampleRate, " +
-                        "bufferSize=$bufferSize"
+                        "minBufferBytes=$minBufferBytes, " +
+                        "requestedBufferBytes=$bufferBytes"
                 )
             }
 
             activeAudioTrack = track
 
-            if (released.get() || playbackStopRequested.get()) return
+            if (released.get() || playbackStopRequested.get()) {
+                return
+            }
 
+            // Start playback before writing streaming audio.
             track.play()
 
             Log.i(
                 TAG,
-                "AUDIO PLAYBACK STARTED: " +
-                    "samples=${waveform.size}, " +
-                    "sampleRate=$sampleRate, " +
-                    "bufferSize=$bufferSize, PCM_16BIT STREAM"
+                "STREAM AUDIO PLAYBACK STARTED: samples=${pcm16.size}"
             )
 
             val chunkSize = 2048
-            val pcmBuffer = ShortArray(chunkSize)
-
             var offset = 0
 
             while (
-                offset < waveform.size &&
+                offset < pcm16.size &&
                 !playbackStopRequested.get() &&
                 !released.get()
             ) {
-
-                val count = minOf(
-                    chunkSize,
-                    waveform.size - offset
-                )
-
-                for (i in 0 until count) {
-
-                    val sample = waveform[offset + i]
-                        .coerceIn(-1f, 1f)
-
-                    pcmBuffer[i] = (
-                        sample * 32767f
-                        ).toInt().toShort()
-                }
+                val count = minOf(chunkSize, pcm16.size - offset)
 
                 val written = track.write(
-                    pcmBuffer,
-                    0,
+                    pcm16,
+                    offset,
                     count,
                     AudioTrack.WRITE_BLOCKING
                 )
 
                 if (written < 0) {
                     throw IllegalStateException(
-                        "AudioTrack write failed: $written"
+                        "AudioTrack streaming write failed: $written"
                     )
                 }
 
                 if (written == 0) {
-                    Thread.sleep(10)
+                    Thread.sleep(5)
                     continue
                 }
 
                 offset += written
             }
 
-            // Wait until all written audio has finished playing.
+            // Wait until all submitted samples finish playing.
             while (
-                offset >= waveform.size &&
-                track.playbackHeadPosition < waveform.size &&
+                track.playbackHeadPosition < offset &&
                 !playbackStopRequested.get() &&
                 !released.get()
             ) {
@@ -1288,19 +1285,13 @@ class BestieIndicTinyVoice(
             }
 
             if (playbackStopRequested.get() || released.get()) {
-
-                Log.i(TAG, "AUDIO PLAYBACK STOPPED")
-
+                Log.i(TAG, "STREAM AUDIO PLAYBACK STOPPED")
             } else {
-
-                Log.i(TAG, "AUDIO PLAYBACK COMPLETED")
+                Log.i(TAG, "STREAM AUDIO PLAYBACK COMPLETED")
             }
 
         } finally {
-
-            if (activeAudioTrack === track) {
-                activeAudioTrack = null
-            }
+            activeAudioTrack = null
 
             try {
                 if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
