@@ -34,9 +34,9 @@ class BestieWhisperRecognizer(
 
         // Silence / utterance timing for natural Tanglish/English/Tamil phrasing
         private const val SPEECH_RMS_THRESHOLD = 0.018f
-        private const val SILENCE_END_MS = 950L
+        private const val SILENCE_END_MS = 1800L
         private const val MIN_SPEECH_MS = 350L
-        private const val MAX_RECORDING_MS = 25000L
+        private const val MAX_RECORDING_MS = 40000L
         private const val NO_SPEECH_TIMEOUT_MS = 8000L
     }
 
@@ -91,7 +91,7 @@ class BestieWhisperRecognizer(
         }
 
         return try {
-            Log.i(TAG, "Initializing Sherpa-ONNX Whisper from ${modelDir.absolutePath}")
+            Log.i(TAG, "Initializing Sherpa-ONNX Whisper...")
             val whisperConfig = OfflineWhisperModelConfig(
                 encoder = encoder.absolutePath,
                 decoder = decoder.absolutePath,
