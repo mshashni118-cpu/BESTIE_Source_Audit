@@ -17,6 +17,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.util.Log
+import android.os.SystemClock
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.OnnxTensor
@@ -26,6 +27,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 class BestieIndicTinyVoice(
     private val context: Context
@@ -50,6 +52,14 @@ class BestieIndicTinyVoice(
     @Volatile
     private var activeAudioTrack: AudioTrack? = null
     private val playbackStopRequested = AtomicBoolean(false)
+
+    private fun isRequestCancelled(requestId: Long): Boolean {
+        return released.get() ||
+            speechRequestId.get() != requestId ||
+            playbackStopRequested.get()
+    }
+    @Volatile
+    private var speechRequestId = AtomicLong(0L)
 
     private val environment: OrtEnvironment =
         OrtEnvironment.getEnvironment()
@@ -245,6 +255,7 @@ class BestieIndicTinyVoice(
 
     // Production speech function.
 // Supports all chunks, male/female voices and playback speed.
+    @Synchronized
     fun speak(
         text: String,
         language: String,
@@ -253,11 +264,19 @@ class BestieIndicTinyVoice(
         onComplete: ((String) -> Unit)? = null,
         onError: ((Exception) -> Unit)? = null
     ) {
-        // Stop any previous playback before starting another request.
+        // Stop previous playback and create a new request ID.
         stopAudio()
+
+        val requestId = speechRequestId.get()
 
         executor.execute {
             try {
+                // Ignore outdated speech requests.
+                if (requestId != speechRequestId.get() || released.get()) {
+                    Log.i(TAG, "Ignoring outdated speech request")
+                    return@execute
+                }
+
                 if (!isReady()) {
                     throw IllegalStateException(
                         "Indic Tiny TTS is not ready"
@@ -341,7 +360,7 @@ class BestieIndicTinyVoice(
                     .toFloat()
                     .coerceIn(0f, 1f)
 
-                val pauseSamples = (sentencePause * 24000).toInt()
+
 
                 Log.i(
                     TAG,
@@ -351,11 +370,8 @@ class BestieIndicTinyVoice(
 
                 for (index in 0 until chunks.length()) {
 
-                    if (
-                        released.get() ||
-                        playbackStopRequested.get()
-                    ) {
-                        Log.i(TAG, "Speech cancelled before chunk ${index + 1}")
+                    if (isRequestCancelled(requestId)) {
+                        Log.i(TAG, "Speech request cancelled before chunk ${index + 1}")
                         return@execute
                     }
 
@@ -386,10 +402,8 @@ class BestieIndicTinyVoice(
                         lengthScale = lengthScale
                     )
 
-                    if (
-                        released.get() ||
-                        playbackStopRequested.get()
-                    ) {
+                    if (isRequestCancelled(requestId)) {
+                        Log.i(TAG, "Speech request cancelled after synthesis")
                         return@execute
                     }
 
@@ -400,21 +414,33 @@ class BestieIndicTinyVoice(
                             "duration=${waveform.size / 24000f}s"
                     )
 
-                    playWaveform(waveform)
+                    playWaveform(waveform, requestId)
 
-                    if (
-                        released.get() ||
-                        playbackStopRequested.get()
-                    ) {
+                    if (isRequestCancelled(requestId)) {
+                        Log.i(TAG, "Speech request cancelled during playback")
                         return@execute
                     }
 
-                    // Add a short pause between chunks.
+                    // Add a short pause between chunks without using AudioTrack.
                     if (
                         index < chunks.length() - 1 &&
-                        pauseSamples > 0
+                        sentencePause > 0f
                     ) {
-                        playWaveform(FloatArray(pauseSamples))
+                        var remainingPauseMs = (sentencePause * 1000).toLong()
+
+                        while (
+                            remainingPauseMs > 0 &&
+                            !isRequestCancelled(requestId)
+                        ) {
+                            val waitMs = minOf(remainingPauseMs, 50L)
+                            Thread.sleep(waitMs)
+                            remainingPauseMs -= waitMs
+                        }
+
+                        if (isRequestCancelled(requestId)) {
+                            Log.i(TAG, "Speech request cancelled during pause")
+                            return@execute
+                        }
                     }
                 }
 
@@ -433,10 +459,7 @@ class BestieIndicTinyVoice(
 
             } catch (e: Exception) {
 
-                if (
-                    !playbackStopRequested.get() &&
-                    !released.get()
-                ) {
+                if (!isRequestCancelled(requestId)) {
                     Log.e(TAG, "INDIC TINY SPEECH FAILED", e)
                     onError?.invoke(e)
                 }
@@ -1142,7 +1165,11 @@ class BestieIndicTinyVoice(
         }
     }
 
+    @Synchronized
     fun stopAudio() {
+        // Invalidate all previously queued or running speech requests.
+        speechRequestId.incrementAndGet()
+
         playbackStopRequested.set(true)
 
         val track = activeAudioTrack
@@ -1162,12 +1189,18 @@ class BestieIndicTinyVoice(
     }
 
 
-    private fun playWaveform(waveform: FloatArray) {
+    private fun playWaveform(
+        waveform: FloatArray,
+        requestId: Long
+    ) {
         require(waveform.isNotEmpty()) {
             "Audio waveform is empty"
         }
 
-        if (released.get()) return
+        if (isRequestCancelled(requestId)) {
+            Log.i(TAG, "Audio playback cancelled before starting")
+            return
+        }
 
         val sampleRate = 24000
 
@@ -1249,8 +1282,7 @@ class BestieIndicTinyVoice(
 
             while (
                 offset < pcm16.size &&
-                !playbackStopRequested.get() &&
-                !released.get()
+                !isRequestCancelled(requestId)
             ) {
                 val count = minOf(chunkSize, pcm16.size - offset)
 
@@ -1276,12 +1308,26 @@ class BestieIndicTinyVoice(
             }
 
             // Wait until all submitted samples finish playing.
+            var lastPlaybackPosition = track.playbackHeadPosition
+            var lastProgressTime = SystemClock.elapsedRealtime()
+
             while (
                 track.playbackHeadPosition < offset &&
-                !playbackStopRequested.get() &&
-                !released.get()
+                !isRequestCancelled(requestId)
             ) {
                 Thread.sleep(10)
+
+                val currentPosition = track.playbackHeadPosition
+                val currentTime = SystemClock.elapsedRealtime()
+
+                if (currentPosition > lastPlaybackPosition) {
+                    lastPlaybackPosition = currentPosition
+                    lastProgressTime = currentTime
+                } else if (currentTime - lastProgressTime > 5000L) {
+                    throw IllegalStateException(
+                        "AudioTrack playback timed out: no playback progress"
+                    )
+                }
             }
 
             if (playbackStopRequested.get() || released.get()) {
@@ -1308,11 +1354,17 @@ class BestieIndicTinyVoice(
         return initialized && !released.get()
     }
 
+    @Synchronized
     fun release() {
 
         if (!released.compareAndSet(false, true)) return
 
         initialized = false
+
+        // Stop active playback and invalidate pending speech.
+        stopAudio()
+
+        Log.i(TAG, "Indic Tiny TTS release requested")
 
         executor.execute {
 
