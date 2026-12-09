@@ -800,70 +800,125 @@ class MainActivity : AppCompatActivity() {
     }
     private fun initOfflineWhisperIfAvailable() {
 
-        val parakeet = parakeetEngine ?: ParakeetEngine(
-            context = applicationContext,
-            numThreads = 4
-        ).also {
-            parakeetEngine = it
+        val preferences = getSharedPreferences(
+            "bestie_voice_settings",
+            MODE_PRIVATE
+        )
+
+        val selectedSttEngine = preferences.getString(
+            "stt_engine",
+            "parakeet"
+        ) ?: "parakeet"
+
+        Log.i(TAG, "Selected STT engine: $selectedSttEngine")
+
+        // Reset engine selection flags.
+        useOfflineParakeetStt = false
+        useOfflineWhisperStt = false
+
+        if (selectedSttEngine == "android_speech") {
+
+            currentSttEngine = "STT: Android Speech Recognition"
+            updateVoiceEngineStatus()
+
+            Log.i(TAG, "Android Speech Recognition selected")
+            return
         }
 
-        val whisper = whisperRecognizer ?: BestieWhisperRecognizer(
-            context = applicationContext,
-            numThreads = 4,
-            language = "",
-            task = "transcribe"
-        ).also {
-            whisperRecognizer = it
-        }
+        val captureRecognizer = whisperRecognizer
+            ?: BestieWhisperRecognizer(
+                context = applicationContext,
+                numThreads = 4,
+                language = "",
+                task = "transcribe"
+            ).also {
+                whisperRecognizer = it
+            }
 
         whisperInitExecutor.execute {
 
-            // Initialize Parakeet first.
-            val parakeetOk = try {
-                parakeet.initialize()
-            } catch (e: Throwable) {
-                Log.e(TAG, "Parakeet initialization failed", e)
-                false
-            }
+            var engineReady = false
 
-            // Initialize Whisper as fallback.
-            val whisperOk = try {
-                if (whisper.hasModelFiles()) {
-                    whisper.initialize()
-                } else {
-                    false
+            try {
+
+                when (selectedSttEngine) {
+
+                    "parakeet" -> {
+
+                        val parakeet = parakeetEngine
+                            ?: ParakeetEngine(
+                                context = applicationContext,
+                                numThreads = 4
+                            ).also {
+                                parakeetEngine = it
+                            }
+
+                        engineReady = parakeet.initialize()
+
+                        Log.i(
+                            TAG,
+                            "Parakeet initialization: $engineReady"
+                        )
+                    }
+
+                    "whisper" -> {
+
+                        if (captureRecognizer.hasModelFiles()) {
+
+                            engineReady = captureRecognizer.initialize()
+
+                        } else {
+
+                            Log.e(TAG, "Whisper model files not found")
+                        }
+
+                        Log.i(
+                            TAG,
+                            "Whisper initialization: $engineReady"
+                        )
+                    }
                 }
+
             } catch (e: Throwable) {
-                Log.e(TAG, "Whisper initialization failed: ${e.javaClass.simpleName}")
-                false
+
+                Log.e(
+                    TAG,
+                    "Selected STT initialization failed",
+                    e
+                )
             }
 
             voiceHandler.post {
 
-                useOfflineParakeetStt = parakeetOk
-                useOfflineWhisperStt = whisperOk
+                when (selectedSttEngine) {
 
-                currentSttEngine = when {
-                    parakeetOk -> "STT: Parakeet Tamil Kili"
-                    whisperOk -> "STT: Whisper (Fallback)"
-                    else -> "STT: Unavailable"
+                    "parakeet" -> {
+                        useOfflineParakeetStt = engineReady
+                        useOfflineWhisperStt = false
+                        currentSttEngine =
+                            if (engineReady)
+                                "STT: Parakeet Tamil Kili"
+                            else
+                                "STT: Parakeet Unavailable"
+                    }
+
+                    "whisper" -> {
+                        useOfflineParakeetStt = false
+                        useOfflineWhisperStt = engineReady
+                        currentSttEngine =
+                            if (engineReady)
+                                "STT: Whisper"
+                            else
+                                "STT: Whisper Unavailable"
+                    }
                 }
 
                 updateVoiceEngineStatus()
 
                 Log.i(
                     TAG,
-                    "Offline STT status: Parakeet=$parakeetOk, Whisper=$whisperOk"
+                    "Selected STT=$selectedSttEngine, Ready=$engineReady"
                 )
-
-                if (
-                    (parakeetOk || whisperOk) &&
-                    voiceSessionActive &&
-                    voiceState == VoiceState.LISTENING &&
-                    generationJob?.isActive != true
-                ) {
-                    startContinuousListening()
-                }
             }
         }
     }
