@@ -83,9 +83,16 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var memoryButton: com.google.android.material.button.MaterialButton
 
+    private lateinit var logSessionButton: com.google.android.material.button.MaterialButton
+
     private lateinit var speechButton: com.google.android.material.button.MaterialButton
 
     private lateinit var voiceSettingsButton: com.google.android.material.button.MaterialButton
+
+    private lateinit var voiceEngineStatus: TextView
+
+    private var currentSttEngine = "STT: Initializing..."
+    private var currentTtsEngine = "TTS: Initializing..."
     private lateinit var voiceModeSwitch: Switch
     private lateinit var generalPromptButton: Button
     private lateinit var samplingSettingsButton: Button
@@ -386,6 +393,8 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
 
         setContentView(R.layout.activity_main)
+        // BESTIE DIAGNOSTIC LOGGER
+        BestieLogger.initialize(applicationContext)
         // TEST: Load Indic Tiny Tamil and English ONNX models
         initializeIndicTinyVoice()
         // TEMPORARY: BESTIE INDIC TINY ONNX MODEL LOAD TEST
@@ -536,12 +545,20 @@ class MainActivity : AppCompatActivity() {
         }
         speechButton = findViewById(R.id.speech_button)
         voiceSettingsButton = findViewById(R.id.voice_settings_button)
+        voiceEngineStatus = findViewById(R.id.voice_engine_status)
+        updateVoiceEngineStatus()
         voiceModeSwitch = findViewById(R.id.voice_mode_switch)
         // BESTIE MEMORY BUTTON
         memoryButton = findViewById(R.id.memory_button)
 
         memoryButton.setOnClickListener {
             showMemoryPage()
+        }
+        // BESTIE LOG SESSION BUTTON
+        logSessionButton = findViewById(R.id.log_session_button)
+
+        logSessionButton.setOnClickListener {
+            showLogSessionPage()
         }
         voiceSettingsButton.setOnClickListener {
             showVoiceSettings()
@@ -770,6 +787,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateVoiceEngineStatus() {
+        runOnUiThread {
+            if (!::voiceEngineStatus.isInitialized) return@runOnUiThread
+
+            voiceEngineStatus.text =
+                "$currentSttEngine\n$currentTtsEngine"
+        }
+    }
     private fun initOfflineWhisperIfAvailable() {
 
         val parakeet = parakeetEngine ?: ParakeetEngine(
@@ -814,6 +839,14 @@ class MainActivity : AppCompatActivity() {
 
                 useOfflineParakeetStt = parakeetOk
                 useOfflineWhisperStt = whisperOk
+
+                currentSttEngine = when {
+                    parakeetOk -> "STT: Parakeet Tamil Kili"
+                    whisperOk -> "STT: Whisper (Fallback)"
+                    else -> "STT: Unavailable"
+                }
+
+                updateVoiceEngineStatus()
 
                 Log.i(
                     TAG,
@@ -1044,6 +1077,8 @@ class MainActivity : AppCompatActivity() {
                             if (result.isNotBlank()) {
                                 Log.i(TAG, "Parakeet transcript: $result")
                             }
+                            currentSttEngine = "STT: Parakeet Tamil Kili"
+                            updateVoiceEngineStatus()
 
                         } catch (e: Throwable) {
                             Log.e(TAG, "Parakeet transcription failed", e)
@@ -1062,6 +1097,8 @@ class MainActivity : AppCompatActivity() {
                             if (result.isNotBlank()) {
                                 Log.i(TAG, "Whisper fallback transcript: $result")
                             }
+                            currentSttEngine = "STT: Whisper (Fallback)"
+                            updateVoiceEngineStatus()
 
                         } catch (e: Throwable) {
                             Log.e(TAG, "Whisper fallback failed", e)
@@ -1234,13 +1271,14 @@ class MainActivity : AppCompatActivity() {
         val promptToSend = preparePrompt(voicePrompt)
 
         // Display the spoken question in normal chat.
+
         val userMessage = Message(
             id = UUID.randomUUID().toString(),
             content = spokenText,
             isUser = true,
+            originalContent = spokenText,
             modelPrompt = promptToSend
         )
-
         messages.add(userMessage)
 
         // Create BESTIE's assistant response bubble.
@@ -1477,6 +1515,9 @@ class MainActivity : AppCompatActivity() {
                 return
             }
 
+            currentTtsEngine = "TTS: Android TextToSpeech (Fallback)"
+            updateVoiceEngineStatus()
+
             tts.setSpeechRate(savedSpeed)
 
             val selectedVoice = tts.voices?.firstOrNull {
@@ -1526,6 +1567,9 @@ class MainActivity : AppCompatActivity() {
                 "BESTIE_INDIC_TTS",
                 "Speaking language=$languageCode voice=$indicVoiceName speed=$savedSpeed"
             )
+
+            currentTtsEngine = "TTS: BESTIE Indic Tiny Voice"
+            updateVoiceEngineStatus()
 
             indicVoice.speak(
                 text = spokenResponse,
@@ -1935,6 +1979,21 @@ class MainActivity : AppCompatActivity() {
                     .apply()
 
                 tts.setSpeechRate(speed)
+
+// Immediately stop speech when Text Only is selected.
+                if (!voiceOutputEnabled) {
+                    Log.i(TAG, "Voice Output disabled. Stopping TTS.")
+
+                    indicTinyVoice?.stopAudio()
+                    textToSpeech?.stop()
+
+                    if (voiceSessionActive && voiceState == VoiceState.SPEAKING) {
+                        resumeVoiceListeningAfterSpeech()
+                    } else if (!voiceSessionActive && voiceState == VoiceState.SPEAKING) {
+                        voiceState = VoiceState.IDLE
+                        updateSpeechButtonStatus()
+                    }
+                }
 
                 showToast("Voice settings saved.")
                 dialog.dismiss()
@@ -3796,6 +3855,261 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ========================================
+// BESTIE DETERMINISTIC ARITHMETIC
+// ========================================
+
+    private fun evaluateArithmeticQuestion(input: String): String? {
+
+        var expression = input.trim().lowercase()
+
+        if (expression.isBlank()) return null
+
+        // Remove common question prefixes.
+        val prefixes = listOf(
+            "what is ",
+            "what's ",
+            "calculate ",
+            "compute ",
+            "solve ",
+            "evaluate "
+        )
+
+        prefixes.forEach { prefix ->
+            if (expression.startsWith(prefix)) {
+                expression = expression.removePrefix(prefix).trim()
+            }
+        }
+
+        // Convert natural-language operators.
+        expression = expression
+            .replace("multiplied by", "*")
+            .replace("divided by", "/")
+            .replace("plus", "+")
+            .replace("minus", "-")
+            .replace("times", "*")
+            .replace("over", "/")
+            .replace("×", "*")
+            .replace("÷", "/")
+            .replace("−", "-")
+
+        // Support x as multiplication only between numbers.
+        expression = expression.replace(
+            Regex("""(?<=\d)\s*x\s*(?=\d)"""),
+            "*"
+        )
+
+        // Remove trailing question marks and equals signs.
+        expression = expression.replace(
+            Regex("""[?=]+\s*$"""),
+            ""
+        ).trim()
+
+        // Reject normal sentences and unsupported characters.
+        if (!expression.matches(Regex("""[0-9+\-*/().\s]+"""))) {
+            return null
+        }
+
+        return try {
+
+            val result = ArithmeticExpressionParser(expression).parse()
+
+            result.stripTrailingZeros().toPlainString()
+
+        } catch (e: ArithmeticException) {
+
+            if (e.message == "DIVISION_BY_ZERO") {
+                "Cannot divide by zero."
+            } else {
+                null
+            }
+
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+
+// ========================================
+// SAFE MATHEMATICAL EXPRESSION PARSER
+// ========================================
+
+    private class ArithmeticExpressionParser(
+        private val expression: String
+    ) {
+
+        private var position = 0
+
+        private val mathContext =
+            java.math.MathContext.DECIMAL128
+
+        fun parse(): java.math.BigDecimal {
+
+            val result = parseExpression()
+
+            skipSpaces()
+
+            if (position != expression.length) {
+                throw IllegalArgumentException("Invalid expression")
+            }
+
+            return result
+        }
+
+        private fun parseExpression(): java.math.BigDecimal {
+
+            var result = parseTerm()
+
+            while (true) {
+
+                skipSpaces()
+
+                when (currentChar()) {
+
+                    '+' -> {
+                        position++
+                        result = result.add(parseTerm(), mathContext)
+                    }
+
+                    '-' -> {
+                        position++
+                        result = result.subtract(parseTerm(), mathContext)
+                    }
+
+                    else -> return result
+                }
+            }
+        }
+
+        private fun parseTerm(): java.math.BigDecimal {
+
+            var result = parseFactor()
+
+            while (true) {
+
+                skipSpaces()
+
+                when (currentChar()) {
+
+                    '*' -> {
+                        position++
+                        result = result.multiply(parseFactor(), mathContext)
+                    }
+
+                    '/' -> {
+                        position++
+
+                        val divisor = parseFactor()
+
+                        if (divisor.compareTo(
+                                java.math.BigDecimal.ZERO
+                            ) == 0
+                        ) {
+                            throw ArithmeticException("DIVISION_BY_ZERO")
+                        }
+
+                        result = result.divide(divisor, mathContext)
+                    }
+
+                    else -> return result
+                }
+            }
+        }
+
+        private fun parseFactor(): java.math.BigDecimal {
+
+            skipSpaces()
+
+            when (currentChar()) {
+
+                '+' -> {
+                    position++
+                    return parseFactor()
+                }
+
+                '-' -> {
+                    position++
+                    return parseFactor().negate()
+                }
+
+                '(' -> {
+
+                    position++
+
+                    val result = parseExpression()
+
+                    skipSpaces()
+
+                    if (currentChar() != ')') {
+                        throw IllegalArgumentException("Missing closing bracket")
+                    }
+
+                    position++
+
+                    return result
+                }
+            }
+
+            return parseNumber()
+        }
+
+        private fun parseNumber(): java.math.BigDecimal {
+
+            skipSpaces()
+
+            val start = position
+            var decimalPoints = 0
+
+            while (position < expression.length) {
+
+                val ch = expression[position]
+
+                if (ch.isDigit()) {
+                    position++
+                } else if (ch == '.') {
+
+                    decimalPoints++
+
+                    if (decimalPoints > 1) {
+                        throw IllegalArgumentException("Invalid number")
+                    }
+
+                    position++
+
+                } else {
+                    break
+                }
+            }
+
+            if (start == position) {
+                throw IllegalArgumentException("Number expected")
+            }
+
+            return java.math.BigDecimal(
+                expression.substring(start, position)
+            )
+        }
+
+        private fun skipSpaces() {
+
+            while (
+                position < expression.length &&
+                expression[position].isWhitespace()
+            ) {
+                position++
+            }
+        }
+
+        private fun currentChar(): Char? {
+
+            return if (position < expression.length) {
+                expression[position]
+            } else {
+                null
+            }
+        }
+    }
+
+    // ========================================
     // HANDLE USER MESSAGE
     // ========================================
 
@@ -3835,13 +4149,14 @@ class MainActivity : AppCompatActivity() {
 
                 userInputEt.text.clear()
 
-                messages.add(
-                    Message(
-                        id = UUID.randomUUID().toString(),
-                        content = userMsg,
-                        isUser = true
-                    )
+                val userMessage = Message(
+                    id = UUID.randomUUID().toString(),
+                    content = userMsg,
+                    isUser = true,
+                    originalContent = userMsg
                 )
+
+                messages.add(userMessage)
 
                 messages.add(
                     Message(
@@ -3900,6 +4215,12 @@ class MainActivity : AppCompatActivity() {
 
         val promptToSend = preparePrompt(actualQuestion)
 
+        val arithmeticAnswer = if (attachedDocumentText.isBlank()) {
+            evaluateArithmeticQuestion(userMsg)
+        } else {
+            null
+        }
+
         val displayedUserMsg = if (attachedDocumentName.isNotBlank()) {
             "Attached: $attachedDocumentName\n$userMsg".trim()
         } else {
@@ -3920,7 +4241,7 @@ class MainActivity : AppCompatActivity() {
                 if (message.isUser) {
 
                     val previousPrompt =
-                        message.modelPrompt ?: message.content
+                        message.originalContent.ifBlank { message.content }
 
                     if (previousPrompt.isBlank()) {
                         null
@@ -4027,6 +4348,7 @@ class MainActivity : AppCompatActivity() {
                             id = UUID.randomUUID().toString(),
                             content = displayedUserMsg,
                             isUser = true,
+                            originalContent = actualQuestion,
                             modelPrompt = promptToSend
                         )
                     )
@@ -4052,6 +4374,53 @@ class MainActivity : AppCompatActivity() {
                     messagesRv.post {
                         messagesRv.scrollToPosition(assistantPosition)
                     }
+                }
+
+                // ========================================
+// DETERMINISTIC ARITHMETIC
+// ========================================
+
+                if (arithmeticAnswer != null) {
+
+                    Log.i(TAG, "Arithmetic evaluated locally: $arithmeticAnswer")
+
+                    lastAssistantMsg.append(arithmeticAnswer)
+
+                    withContext(Dispatchers.Main) {
+
+                        assistantMessage.content = arithmeticAnswer
+                        assistantMessage.originalContent = arithmeticAnswer
+
+                        messageAdapter.notifyItemChanged(assistantPosition)
+
+                        saveCurrentConversation()
+                    }
+
+                    // Synchronize native conversation history.
+                    val updatedTurns = withContext(Dispatchers.Main) {
+
+                        messages.mapNotNull { message ->
+
+                            val text = message.originalContent.ifBlank {
+                                message.content
+                            }
+
+                            if (text.isBlank()) {
+                                null
+                            } else {
+                                ConversationTurn(
+                                    role = if (message.isUser) "user" else "assistant",
+                                    content = text
+                                )
+                            }
+                        }
+                    }
+
+                    engine.restoreConversation(updatedTurns)
+
+                    Log.i(TAG, "Arithmetic conversation synchronized with native engine")
+
+                    return@launch
                 }
 
                 // ========================================
@@ -4181,6 +4550,10 @@ class MainActivity : AppCompatActivity() {
         currentConversationId = conversation.id
         currentConversationTitle = conversation.title
 
+        // Clear messages from the previously displayed conversation.
+        messages.clear()
+
+        // Load only the selected conversation.
         messages.addAll(
             conversation.messages.map {
                 Message(
@@ -4789,5 +5162,158 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("CANCEL", null)
             .show()
+    }
+// ========================================
+// BESTIE LOG SESSION PAGE
+// ========================================
+
+    private fun showLogSessionPage() {
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 24, 32, 16)
+        }
+
+        val statusText = TextView(this).apply {
+            textSize = 16f
+            setPadding(0, 0, 0, 20)
+            setTextColor(android.graphics.Color.WHITE)
+        }
+
+        fun updateStatus() {
+            statusText.text = if (BestieLogger.isSessionActive()) {
+                "LOGGING STATUS: ACTIVE"
+            } else {
+                "LOGGING STATUS: STOPPED"
+            }
+        }
+
+        fun addLogButton(
+            title: String,
+            action: () -> Unit
+        ) {
+            val button = Button(this).apply {
+                text = title
+                isAllCaps = false
+                setOnClickListener {
+                    action()
+                    updateStatus()
+                }
+            }
+
+            layout.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = 8
+                }
+            )
+        }
+
+        updateStatus()
+        layout.addView(statusText)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("BESTIE DIAGNOSTIC LOGS")
+            .setView(layout)
+            .setNegativeButton("CLOSE", null)
+            .create()
+
+        addLogButton("START LOGGING") {
+            BestieLogger.startSession()
+            Toast.makeText(
+                this,
+                "Diagnostic logging started",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        addLogButton("STOP LOGGING") {
+            BestieLogger.stopSession()
+            Toast.makeText(
+                this,
+                "Diagnostic logging stopped",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        addLogButton("VIEW LOGS") {
+            val logText = BestieLogger.readLogs()
+
+            val scrollView = ScrollView(this)
+
+            val textView = TextView(this).apply {
+                text = logText
+                textSize = 12f
+                setTextIsSelectable(true)
+                setPadding(16, 16, 16, 16)
+            }
+
+            scrollView.addView(textView)
+
+            AlertDialog.Builder(this)
+                .setTitle("BESTIE DIAGNOSTIC LOG")
+                .setView(scrollView)
+                .setPositiveButton("CLOSE", null)
+                .show()
+        }
+
+        addLogButton("EXPORT LOGS") {
+            val logText = BestieLogger.readLogs()
+
+            if (logText.isBlank()) {
+                Toast.makeText(
+                    this,
+                    "No logs available",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                try {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "BESTIE Diagnostic Logs")
+                        putExtra(Intent.EXTRA_TEXT, logText)
+                    }
+
+                    startActivity(
+                        Intent.createChooser(
+                            shareIntent,
+                            "Export BESTIE Logs"
+                        )
+                    )
+
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(
+                        this,
+                        "No application available to export logs",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        addLogButton("CLEAR LOGS") {
+            AlertDialog.Builder(this)
+                .setTitle("CLEAR DIAGNOSTIC LOGS?")
+                .setMessage("All saved diagnostic logs will be deleted.")
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("CLEAR") { _, _ ->
+
+                    val cleared = BestieLogger.clearLogs()
+
+                    Toast.makeText(
+                        this,
+                        if (cleared) "Logs cleared" else "Unable to clear logs",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    updateStatus()
+                }
+                .show()
+        }
+
+        dialog.show()
     }
 }
