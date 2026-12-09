@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.io.File
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class LocalAIService : Service() {
 
@@ -29,6 +31,8 @@ class LocalAIService : Service() {
     companion object {
 
         private const val TAG = "LocalAIService"
+
+        private val modelOperationMutex = Mutex()
         private const val CHANNEL_ID = "local_ai_service"
         private const val NOTIFICATION_ID = 1001
 
@@ -47,6 +51,10 @@ class LocalAIService : Service() {
         createNotificationChannel()
 
         Log.i(TAG, "Local AI service created")
+        BestieLogger.info(
+            TAG,
+            "Local AI service created"
+        )
     }
 
     override fun onStartCommand(
@@ -58,10 +66,6 @@ class LocalAIService : Service() {
         startAsForeground()
 
         when (intent?.action) {
-
-            // --------------------------------
-            // LOAD MODEL
-            // --------------------------------
 
             ACTION_LOAD_MODEL -> {
 
@@ -78,18 +82,30 @@ class LocalAIService : Service() {
                 }
 
                 serviceScope.launch {
-                    loadModel(modelPath)
+
+                    modelOperationMutex.withLock {
+
+                        try {
+                            loadModel(modelPath)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Serialized model loading failed", e)
+                        }
+                    }
                 }
             }
-
-            // --------------------------------
-            // UNLOAD MODEL
-            // --------------------------------
 
             ACTION_UNLOAD_MODEL -> {
 
                 serviceScope.launch {
-                    unloadModel()
+
+                    modelOperationMutex.withLock {
+
+                        try {
+                            unloadModel()
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Serialized model unloading failed", e)
+                        }
+                    }
                 }
             }
 
@@ -108,38 +124,56 @@ class LocalAIService : Service() {
 
     private suspend fun loadModel(modelPath: String) {
 
+        var engine: InferenceEngine? = null
+
         try {
 
             val modelFile = File(modelPath)
 
             require(modelFile.exists()) {
-                "Model file does not exist: $modelPath"
+                "Model file does not exist"
             }
 
             Log.i(TAG, "Getting inference engine")
 
-            val engine = AiChat.getInferenceEngine(
+            val inferenceEngine = AiChat.getInferenceEngine(
                 applicationContext
             )
+
+            engine = inferenceEngine
 
             Log.i(TAG, "Waiting for inference engine initialization")
 
             val state = withTimeout(120_000) {
 
-                engine.state.first {
+                inferenceEngine.state.first {
 
                     it is InferenceEngine.State.Initialized ||
                         it is InferenceEngine.State.Error
                 }
             }
 
+            // Recover native resources before loading again.
             if (state is InferenceEngine.State.Error) {
-                throw state.exception
+
+                Log.w(TAG, "Previous inference error detected. Cleaning native resources.")
+
+                inferenceEngine.cleanUp()
+
+                if (inferenceEngine.state.value !is InferenceEngine.State.Initialized) {
+                    throw IllegalStateException(
+                        "Inference engine cleanup did not complete"
+                    )
+                }
             }
 
-            Log.i(TAG, "Loading model: $modelPath")
+            Log.i(TAG, "Loading model...")
+            BestieLogger.info(
+                TAG,
+                "Model loading started"
+            )
 
-            engine.loadModel(modelPath)
+            inferenceEngine.loadModel(modelPath)
 
             Log.i(TAG, "Applying BESTIE general AI instructions")
 
@@ -166,21 +200,52 @@ You can help with education, stock market learning,
 general questions and Tamil language tasks.
 """.trimIndent()
 
-
-            engine.setSystemPrompt(systemPrompt)
+            inferenceEngine.setSystemPrompt(systemPrompt)
 
             Log.i(TAG, "Qwen model loaded successfully")
-
-            updateNotification(
-                "model loaded and ready"
+            BestieLogger.info(
+                TAG,
+                "Model loaded successfully"
             )
+
+            updateNotification("Model loaded and ready")
 
         } catch (e: Exception) {
 
-            Log.e(TAG, "Model loading failed", e)
+            Log.e(TAG, "Model loading failed: ${e.javaClass.simpleName}")
+            BestieLogger.error(
+                TAG,
+                "Model loading failed",
+                e
+            )
+
+            // Attempt cleanup if native resources were allocated.
+            try {
+
+                val currentEngine = engine
+
+                if (currentEngine != null) {
+
+                    val currentState = currentEngine.state.value
+
+                    if (
+                        currentState is InferenceEngine.State.Error ||
+                        currentState is InferenceEngine.State.ModelReady
+                    ) {
+
+                        Log.w(TAG, "Cleaning resources after loading failure")
+
+                        currentEngine.cleanUp()
+                    }
+                }
+
+            } catch (cleanupError: Exception) {
+
+                Log.e(TAG, "Cleanup after loading failure also failed", cleanupError)
+            }
 
             updateNotification(
-                "Model loading failed: ${e.message}"
+                "Model loading failed. Check BESTIE logs."
             )
         }
     }
@@ -203,6 +268,10 @@ general questions and Tamil language tasks.
                 is InferenceEngine.State.Error -> {
 
                     Log.i(TAG, "Unloading Qwen model...")
+                    BestieLogger.info(
+                        TAG,
+                        "Model unloading started"
+                    )
 
                     updateNotification(
                         "Unloading Qwen model..."
@@ -214,6 +283,10 @@ general questions and Tamil language tasks.
                     engine.cleanUp()
 
                     Log.i(TAG, "Qwen model unloaded successfully")
+                    BestieLogger.info(
+                        TAG,
+                        "Model unloaded successfully"
+                    )
 
                     updateNotification(
                         "Model unloaded - RAM released"
@@ -239,10 +312,15 @@ general questions and Tamil language tasks.
 
         } catch (e: Exception) {
 
-            Log.e(TAG, "Model unloading failed", e)
+            Log.e(TAG, "Model unloading failed: ${e.javaClass.simpleName}")
+            BestieLogger.error(
+                TAG,
+                "Model unloading failed",
+                e
+            )
 
             updateNotification(
-                "Model unloading failed: ${e.message}"
+                "Model unloading failed. Check BESTIE logs."
             )
         }
     }
