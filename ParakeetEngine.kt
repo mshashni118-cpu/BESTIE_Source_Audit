@@ -47,7 +47,7 @@ class ParakeetEngine(
         private const val PREEMPHASIS = 0.97f
         private const val LOG_GUARD = 5.960464477539063e-08f
         private const val STD_EPS = 1.0e-5f
-        private const val MAX_AUDIO_SAMPLES = SAMPLE_RATE * 30
+        private const val MAX_AUDIO_SAMPLES = SAMPLE_RATE * 40
         private const val MAX_TOKENS = 10000
     }
 
@@ -80,6 +80,10 @@ class ParakeetEngine(
     fun initialize(): Boolean {
         if (released) throw IllegalStateException("ParakeetEngine has been released.")
         if (ready) return true
+        BestieLogger.info(
+            TAG,
+            "Parakeet initialization started"
+        )
 
         val required = listOf(
             "encoder_int8.onnx",
@@ -93,6 +97,12 @@ class ParakeetEngine(
         for (name in required) {
             val file = File(modelDirectory, name)
             if (!file.exists() || file.length() == 0L) {
+
+                BestieLogger.error(
+                    TAG,
+                    "Parakeet initialization failed: required model file missing: $name"
+                )
+
                 throw IllegalStateException(
                     "Missing Parakeet model file: $name\nExpected: ${modelDirectory.absolutePath}"
                 )
@@ -121,8 +131,19 @@ class ParakeetEngine(
 
             ready = true
             Log.i(TAG, "Parakeet ONNX engine ready. ORT ${environment.version}")
+            BestieLogger.info(
+                TAG,
+                "Parakeet ONNX engine initialized successfully"
+            )
             return true
         } catch (t: Throwable) {
+
+            BestieLogger.error(
+                TAG,
+                "Parakeet ONNX initialization failed",
+                t
+            )
+
             closeSessions()
             throw t
         }
@@ -142,17 +163,31 @@ class ParakeetEngine(
         }
         if (samples.isEmpty()) return ""
         if (samples.size > MAX_AUDIO_SAMPLES) {
-            throw IllegalArgumentException("Audio is longer than 30 seconds.")
+            throw IllegalArgumentException("Audio is longer than 60 seconds.")
         }
 
         val audio = FloatArray(samples.size) { i ->
             samples[i].coerceIn(-1.0f, 1.0f)
         }
 
-        val (features, featureLength) = extractFeatures(audio)
-        val encoded = runEncoder(features, featureLength)
-        val tokenIds = decode(encoded.first, encoded.second)
-        return tokenIdsToText(tokenIds)
+        return try {
+
+            val (features, featureLength) = extractFeatures(audio)
+            val encoded = runEncoder(features, featureLength)
+            val tokenIds = decode(encoded.first, encoded.second)
+
+            tokenIdsToText(tokenIds)
+
+        } catch (t: Throwable) {
+
+            BestieLogger.error(
+                TAG,
+                "Parakeet speech transcription failed",
+                t
+            )
+
+            throw t
+        }
     }
 
     fun isReady(): Boolean = ready && !released
