@@ -112,8 +112,6 @@
             android:textColor="#91A0B1"
             android:layout_marginTop="7dp" />
 
-        <!-- CHAT BUTTONS -->
-
         <!-- FIRST ROW: NEW, HISTORY, MEMORY -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -142,7 +140,7 @@
                 android:id="@+id/history_button"
                 android:layout_width="0dp"
                 android:layout_height="35dp"
-                android:layout_weight="1"
+                android:layout_weight="1.05"
                 android:layout_marginStart="6dp"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
@@ -159,7 +157,7 @@
                 android:id="@+id/memory_button"
                 android:layout_width="0dp"
                 android:layout_height="35dp"
-                android:layout_weight="1"
+                android:layout_weight="1.1"
                 android:layout_marginStart="6dp"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
@@ -172,12 +170,29 @@
                 app:cornerRadius="8dp"
                 app:backgroundTint="#16866A" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/log_session_button"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_weight="0.85"
+                android:layout_marginStart="6dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="LOGS"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFF"
+                app:cornerRadius="8dp"
+                app:backgroundTint="#B56A28" />
+
         </LinearLayout>
 
         <!-- SECOND ROW: SPEECH, VOICE SETTINGS AND VOICE MODE -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="58dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:layout_marginTop="3dp">
@@ -198,22 +213,42 @@
                 app:cornerRadius="8dp"
                 app:backgroundTint="#8B5CF6" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/voice_settings_button"
+            <!-- VOICE SETTINGS BUTTON AND ENGINE STATUS -->
+            <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="35dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="6dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="VOICE SETTINGS"
-                android:textSize="9sp"
-                android:textStyle="bold"
-                android:textColor="#FFFFFF"
-                app:cornerRadius="8dp"
-                app:backgroundTint="#455A64" />
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/voice_settings_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="35dp"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="VOICE SETTINGS"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:textColor="#FFFFFF"
+                    app:cornerRadius="8dp"
+                    app:backgroundTint="#455A64" />
+
+                <TextView
+                    android:id="@+id/voice_engine_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="STT: Initializing...\nTTS: Initializing..."
+                    android:textSize="8sp"
+                    android:textColor="#B0BEC5"
+                    android:gravity="center"
+                    android:singleLine="false"
+                    android:paddingTop="2dp" />
+
+            </LinearLayout>
 
             <Switch
                 android:id="@+id/voice_mode_switch"
@@ -240,7 +275,7 @@
             android:textColor="#91A0B1"
             android:layout_marginTop="7dp" />
 
-        <!-- COMPACT LOAD, UNLOAD, PROMPT AND THINK ROW -->
+        <!-- LOAD, UNLOAD, PROMPT AND THINK ROW -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="38dp"
@@ -331,7 +366,6 @@
                 android:scaleY="0.78" />
 
         </LinearLayout>
-
 
     </LinearLayout>
 
