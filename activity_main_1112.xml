@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#101418"
+    android:fitsSystemWindows="true"
+    tools:context=".MainActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="10dp"
+        android:background="#171E26">
+
+        <ImageView
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:src="@drawable/bestie_header_logo"
+            android:scaleType="fitCenter"
+            android:contentDescription="BESTIE logo" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="7dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="BESTIE"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.04"
+                android:textColor="#FFFFFF" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Your personal AI"
+                android:textSize="10sp"
+                android:textColor="#9AA8B8" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/mode_selector_button"
+            android:layout_width="82dp"
+            android:layout_height="36dp"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="STUDY ▾"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:padding="0dp"
+            android:backgroundTint="#1769D2" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/new_chat_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text=""
+            android:contentDescription="Start a new chat"
+            app:icon="@drawable/ic_add_chat"
+            app:iconTint="#FFFFFF"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="20dp"
+            app:backgroundTint="#26313D" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/main_more_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="3dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text=""
+            android:contentDescription="More BESTIE actions"
+            app:icon="@drawable/ic_more_vertical"
+            app:iconTint="#FFFFFF"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="20dp"
+            app:backgroundTint="#26313D" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="10dp"
+        android:background="#171E26">
+
+        <TextView
+            android:id="@+id/model_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:singleLine="true"
+            android:ellipsize="middle"
+            android:text="Model: Not selected"
+            android:textSize="10sp"
+            android:textColor="#B7C4D3" />
+
+        <TextView
+            android:id="@+id/model_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="UNLOADED"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:textColor="#FFB86C"
+            android:background="#303943" />
+
+        <Button
+            android:id="@+id/load_model"
+            android:layout_width="64dp"
+            android:layout_height="29dp"
+            android:layout_marginStart="6dp"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="LOAD"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:padding="0dp"
+            android:backgroundTint="#2878D0" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:background="#171E26">
+
+        <Switch
+            android:id="@+id/think_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="THINK"
+            android:textSize="10sp"
+            android:textColor="#E8EDF3"
+            android:showText="false"
+            android:checked="false"
+            android:scaleX="0.88"
+            android:scaleY="0.88" />
+
+        <TextView
+            android:id="@+id/think_mode_status"
+            android:layout_width="24dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:text=""
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:textColor="#55D6A7" />
+
+        <Switch
+            android:id="@+id/voice_mode_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="20dp"
+            android:text="VOICE"
+            android:textSize="10sp"
+            android:textColor="#E8EDF3"
+            android:showText="false"
+            android:checked="false"
+            android:scaleX="0.88"
+            android:scaleY="0.88" />
+
+        <TextView
+            android:id="@+id/voice_mode_status"
+            android:layout_width="24dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:text=""
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:textColor="#55D6A7" />
+
+        <TextView
+            android:id="@+id/voice_engine_status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:gravity="center_vertical|end"
+            android:text="STT Initializing · TTS Initializing"
+            android:textSize="8sp"
+            android:textColor="#9AA8B8" />
+    </LinearLayout>
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        app:dividerColor="#303943" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/messages"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:scrollbars="vertical"
+        app:reverseLayout="false"
+        tools:listitem="@layout/item_message_assistant" />
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        app:dividerColor="#303943" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp"
+        android:background="#171E26">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/attach_file"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text=""
+            android:contentDescription="Attach document"
+            app:icon="@drawable/ic_attach_file"
+            app:iconTint="#FFFFFF"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="23dp"
+            app:backgroundTint="#263747" />
+
+        <EditText
+            android:id="@+id/user_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="6dp"
+            android:minHeight="44dp"
+            android:maxHeight="120dp"
+            android:paddingStart="15dp"
+            android:paddingEnd="15dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:background="@drawable/bg_assistant_message"
+            android:backgroundTint="#252E38"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#8996A5"
+            android:hint="Message BESTIE..."
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLines="4"
+            android:enabled="false"
+            android:gravity="center_vertical"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/voice_input"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginEnd="5dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text=""
+            android:contentDescription="Voice input"
+            android:enabled="false"
+            app:icon="@drawable/ic_mic"
+            app:iconTint="#FFFFFF"
+            app:iconSize="22dp"
+            app:iconGravity="textStart"
+            app:cornerRadius="23dp"
+            app:backgroundTint="#263747" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/fab"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:contentDescription="Send message or stop generation"
+            android:enabled="false"
+            android:src="@drawable/ic_send_message"
+            android:tint="#FFFFFF"
+            app:backgroundTint="#48647B"
+            app:rippleColor="#80FFFFFF"
+            app:fabSize="mini"
+            app:elevation="3dp" />
+    </LinearLayout>
+
+    <!-- Secondary controls stay connected to their existing handlers. -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone">
+
+        <Button android:id="@+id/unload_model" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="UNLOAD" android:enabled="false" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/history_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HISTORY" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/memory_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MEMORY" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/log_session_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="LOGS" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/document_studio_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DOCUMENT STUDIO" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/speech_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SPEECH" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/voice_settings_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="VOICE SETTINGS" />
+        <Button android:id="@+id/general_prompt_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="PROMPT" />
+        <Button android:id="@+id/sampling_settings_button" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SAMPLING" />
+    </LinearLayout>
+</LinearLayout>
